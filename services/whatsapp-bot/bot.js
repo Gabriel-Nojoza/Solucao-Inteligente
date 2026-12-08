@@ -5,7 +5,9 @@ loadDotenv({ path: ".env.local" })
 import makeWASocket, {
   DisconnectReason,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   useMultiFileAuthState,
+  BufferJSON,
 } from "@whiskeysockets/baileys"
 import { createClient as createSupabaseClient } from "@supabase/supabase-js"
 import { default as ws } from "ws"
@@ -1322,6 +1324,47 @@ function bindSocketEvents(instance, saveCreds) {
   })
 }
 
+// Mensagens enviadas ficam guardadas por 3 dias. Quando o celular de alguem
+// nao consegue abrir uma mensagem, ele pede reenvio. O Baileys so guarda as
+// mensagens por 5 minutos; depois disso usa o getMessage. Sem isto, o reenvio
+// saia vazio (balao em branco no grupo).
+const SENT_MESSAGES_PATH = path.join(__dirname, "runtime", "sent-messages.json")
+const SENT_MESSAGES_TTL_MS = 3 * 24 * 60 * 60 * 1000
+const sentMessages = (() => {
+  try {
+    const raw = JSON.parse(fs.readFileSync(SENT_MESSAGES_PATH, "utf8"), BufferJSON.reviver)
+    return new Map(Object.entries(raw))
+  } catch {
+    return new Map()
+  }
+})()
+let sentMessagesSaveTimer = null
+
+function rememberSentMessage(sent) {
+  if (!sent?.key?.id || !sent.message) return
+  const now = Date.now()
+  sentMessages.set(sent.key.id, { at: now, message: sent.message })
+  for (const [id, entry] of sentMessages) {
+    if (now - entry.at > SENT_MESSAGES_TTL_MS) sentMessages.delete(id)
+  }
+  clearTimeout(sentMessagesSaveTimer)
+  sentMessagesSaveTimer = setTimeout(() => {
+    const tmp = `${SENT_MESSAGES_PATH}.tmp`
+    try {
+      fs.mkdirSync(path.dirname(SENT_MESSAGES_PATH), { recursive: true })
+      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries(sentMessages), BufferJSON.replacer))
+      fs.renameSync(tmp, SENT_MESSAGES_PATH)
+    } catch (error) {
+      console.error("Erro ao salvar mensagens enviadas:", error?.message || error)
+    }
+  }, 1000)
+}
+
+async function getSentMessage(key) {
+  // undefined = nao reenvia, o que e melhor do que reenviar uma mensagem vazia
+  return sentMessages.get(key?.id)?.message
+}
+
 async function startBot(instanceId = DEFAULT_INSTANCE_KEY) {
   const instance = getInstanceEntry(instanceId)
 
@@ -1346,7 +1389,7 @@ async function startBot(instanceId = DEFAULT_INSTANCE_KEY) {
 
   try {
     const { state, saveCreds } = await useMultiFileAuthState(instance.authDir)
-    const { version } = await fetchLatestBaileysVersion()
+    const { version } = await fetchLatestWaWebVersion()
 
     instance.socket = makeWASocket({
       version,
@@ -1354,9 +1397,15 @@ async function startBot(instanceId = DEFAULT_INSTANCE_KEY) {
       printQRInTerminal: false,
       browser: ["SolucaoInteligenteBot", "Chrome", "1.0.0"],
       syncFullHistory: true,
-      getMessage: async () => ({ conversation: "" }),
+      getMessage: async (key) => getSentMessage(key),
     })
 
+    const originalSendMessage = instance.socket.sendMessage.bind(instance.socket)
+    instance.socket.sendMessage = async (...args) => {
+      const sent = await originalSendMessage(...args)
+      rememberSentMessage(sent)
+      return sent
+    }
     bindSocketEvents(instance, saveCreds)
   } catch (error) {
     instance.socket = null
