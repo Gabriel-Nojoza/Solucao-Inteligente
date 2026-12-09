@@ -879,14 +879,16 @@ async function sendGenericPayload(instance, input) {
   }
 
   if (documentPayload) {
-    // Forcado para "document" (nao "image") — o envio como imagem passa pelo
-    // pipeline de recompressao/thumbnail do WhatsApp, que estava corrompendo
-    // relatorios PNG de forma intermitente. Como documento, os bytes vao direto.
-    const isImage = false
-    // Mimetype de imagem (image/*) faz alguns clientes do WhatsApp tentarem
-    // gerar preview/thumbnail mesmo em mensagens de documento. Usamos um
-    // mimetype generico para esses casos, evitando qualquer processamento
-    // especial de imagem do lado de quem recebe.
+    // JPG/PNG vao como FOTO (aparecem direto na conversa, como sempre foi).
+    // Em 10/08 isso tinha sido trocado para "documento" por causa de imagens
+    // que chegavam "corrompidas"; a causa provavel era o reenvio vazio do
+    // getMessage, ja corrigido em 08/12. Outros tipos (gif, svg, pdf...)
+    // continuam indo como documento.
+    const imageMimeType =
+      documentPayload.mimeType === "application/octet-stream"
+        ? inferMimeType(documentPayload.fileName)
+        : documentPayload.mimeType.toLowerCase()
+    const isImage = ["image/jpeg", "image/jpg", "image/png"].includes(imageMimeType)
     const sendMimeType = documentPayload.mimeType.startsWith("image/")
       ? "application/octet-stream"
       : documentPayload.mimeType
