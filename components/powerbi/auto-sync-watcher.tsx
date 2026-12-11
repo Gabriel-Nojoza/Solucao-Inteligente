@@ -2,7 +2,9 @@
 
 import { useEffect, useRef } from "react"
 
-const CHECK_INTERVAL_MS = 30 * 60 * 1000 // 30 minutos
+// O servidor ja controla o intervalo real da sincronizacao. Esta verificacao
+// so precisa ser ocasional para evitar varias leituras iguais por usuario.
+const CHECK_INTERVAL_MS = 4 * 60 * 60 * 1000 // 4 horas
 
 export function PowerBIAutoSyncWatcher() {
   const lastCheckRef = useRef<number>(0)

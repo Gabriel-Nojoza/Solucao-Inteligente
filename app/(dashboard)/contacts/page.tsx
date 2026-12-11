@@ -159,7 +159,7 @@ export default function ContactsPage() {
   const { data: botQrConfig, isLoading: isLoadingBotQr } = useSWR<WhatsAppBotInstance>(
     botQrKey,
     fetcher,
-    { refreshInterval: 5000 }
+    { refreshInterval: 30000 }
   )
 
   useEffect(() => {

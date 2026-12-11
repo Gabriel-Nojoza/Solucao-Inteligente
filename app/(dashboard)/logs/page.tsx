@@ -137,7 +137,7 @@ export default function LogsPage() {
   } = useSWR<{
     data: DispatchLog[]
     count: number
-  }>(url, fetcher, { refreshInterval: 15000 })
+  }>(url, fetcher, { refreshInterval: 60000 })
 
   const logs = data?.data ?? []
   const total = data?.count ?? 0

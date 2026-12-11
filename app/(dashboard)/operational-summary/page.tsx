@@ -58,7 +58,7 @@ export default function OperationalSummaryPage() {
   const isAtMaxDate = selectedDate >= maxDate
 
   const swrOptions = {
-    refreshInterval: isToday ? 30000 : 0,
+    refreshInterval: isToday ? 120000 : 0,
     revalidateOnFocus: false,
     shouldRetryOnError: (error: FetchError) => error.status !== 401,
     dedupingInterval: 60000,
