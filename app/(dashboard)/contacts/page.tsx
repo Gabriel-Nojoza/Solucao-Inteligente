@@ -159,7 +159,17 @@ export default function ContactsPage() {
   const { data: botQrConfig, isLoading: isLoadingBotQr } = useSWR<WhatsAppBotInstance>(
     botQrKey,
     fetcher,
-    { refreshInterval: 30000 }
+    {
+      // O WhatsApp troca o QR a cada ~20s. Enquanto esta conectando, a tela
+      // precisa acompanhar de perto para nao mostrar um QR vencido. Conectado
+      // ou offline, 30s bastam (economiza leituras no Supabase).
+      refreshInterval: (latest) =>
+        latest?.status === "starting" ||
+        latest?.status === "awaiting_qr" ||
+        latest?.status === "reconnecting"
+          ? 3000
+          : 30000,
+    }
   )
 
   useEffect(() => {
