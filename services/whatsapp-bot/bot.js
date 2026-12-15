@@ -985,6 +985,8 @@ function isRestartLikeAction(action) {
 async function applyControlAction(instanceId, action) {
   const instance = getInstanceEntry(instanceId)
   instance.pendingControlAction = action
+  // Acao manual comeca do zero: tentativas antigas nao contam.
+  instance.reconnectAttempts = 0
 
   if (!instance.socket) {
     instance.allowAuthStateWrites = false
@@ -1176,7 +1178,15 @@ function bindSocketEvents(instance, saveCreds) {
   })
 
   instance.socket.ev.on("connection.update", async (update) => {
-    const { connection, lastDisconnect, qr } = update
+    const { connection, lastDisconnect, qr, isNewLogin } = update
+
+    // QR lido (ou codigo aceito). Logo depois o WhatsApp fecha a conexao com
+    // 515 (restart required) e o bot PRECISA reconectar para concluir o
+    // pareamento. Com o contador ja estourado por quedas antigas, ele desistia
+    // aqui e o celular ficava carregando para sempre.
+    if (isNewLogin) {
+      instance.reconnectAttempts = 0
+    }
 
     if (qr) {
       if (instance.pendingPairingPhone) {
