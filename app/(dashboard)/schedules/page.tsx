@@ -12,6 +12,7 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  CheckCheck,
   ChevronDown,
   X,
   Workflow,
@@ -361,6 +362,20 @@ type AutomationItem = {
   is_active: boolean
   contacts: { id: string; name: string; phone: string | null; type?: "individual" | "group" }[]
   created_at: string
+}
+
+function areAllContactsSelected(selectedIds: string[], contacts: { id: string }[]) {
+  const selected = new Set(selectedIds)
+  return contacts.length > 0 && contacts.every((contact) => selected.has(contact.id))
+}
+
+// Marca todos os contatos da lista; se todos ja estao marcados, desmarca.
+// Quem esta selecionado mas fora da lista (ex.: escondido pela pesquisa) nao muda.
+function toggleAllContactIds(selectedIds: string[], contacts: { id: string }[]) {
+  const listIds = new Set(contacts.map((contact) => contact.id))
+  return areAllContactsSelected(selectedIds, contacts)
+    ? selectedIds.filter((id) => !listIds.has(id))
+    : [...new Set([...selectedIds, ...listIds])]
 }
 
 export default function SchedulesPage() {
@@ -1125,6 +1140,11 @@ export default function SchedulesPage() {
     setFormContactIds((prev) =>
       prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]
     )
+    setFormErrors((prev) => ({ ...prev, contacts: "" }))
+  }
+
+  function toggleAllFilteredContacts() {
+    setFormContactIds((prev) => toggleAllContactIds(prev, filteredContacts))
     setFormErrors((prev) => ({ ...prev, contacts: "" }))
   }
 
@@ -2318,8 +2338,22 @@ export default function SchedulesPage() {
                       />
                     </div>
 
+                    {filteredContacts.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mb-3 h-8 gap-1.5 text-xs"
+                        onClick={toggleAllFilteredContacts}
+                      >
+                        <CheckCheck className="size-3.5" />
+                        {areAllContactsSelected(formContactIds, filteredContacts) ? "Desmarcar" : "Selecionar"}{" "}
+                        {contactSearch.trim() ? "encontrados" : "todos"} ({filteredContacts.length})
+                      </Button>
+                    ) : null}
+
                     {selectedContacts.length > 0 ? (
-                      <div className="mb-3 flex flex-wrap gap-2 rounded-md border border-border/60 bg-muted/20 p-2">
+                      <div className="mb-3 flex max-h-24 flex-wrap gap-2 overflow-y-auto rounded-md border border-border/60 bg-muted/20 p-2">
                         {selectedContacts.map((contact) => (
                           <Badge
                             key={`selected-${contact.id}`}
@@ -2556,6 +2590,24 @@ export default function SchedulesPage() {
                         className="pl-9"
                       />
                     </div>
+                    {filteredEditAutoContacts.length > 0 ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="mb-3 h-8 gap-1.5 text-xs"
+                        onClick={() =>
+                          setEditAutoContactIds((prev) =>
+                            toggleAllContactIds(prev, filteredEditAutoContacts)
+                          )
+                        }
+                      >
+                        <CheckCheck className="size-3.5" />
+                        {areAllContactsSelected(editAutoContactIds, filteredEditAutoContacts) ? "Desmarcar" : "Selecionar"}{" "}
+                        {editAutoContactSearch.trim() ? "encontrados" : "todos"} ({filteredEditAutoContacts.length})
+                      </Button>
+                    ) : null}
+
                     {filteredEditAutoContacts.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
                         {activeEditAutoContacts.length === 0
